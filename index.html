@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Klinik Tumbuh Kembang</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js">
+function updateTermin(id){
+  const pasien = DB.pasien.find(p=>p.id===id);
+  const terminBaru = prompt('Masukkan tanggal termin baru (YYYY-MM-DD)');
+  if(terminBaru){
+    pasien.terminAktif = terminBaru;
+    save(K.p, DB.pasien);
+    renderPasien();
+    toast('Termin berhasil diperbarui','ok');
+  }
+}
+
+
+function cekTerminReminder(){
+  const box = document.getElementById('terminReminder');
+  if(!box) return;
+
+  const today = new Date();
+  const warning = [];
+
+  DB.pasien.forEach(p=>{
+    if(p.terminAktif){
+      const end = new Date(p.terminAktif);
+      const diff = Math.ceil((end - today)/(1000*60*60*24));
+      if(diff <= 7 && diff >= 0){
+        warning.push(`<div style="margin-bottom:8px">⚠️ ${p.nama} - termin berakhir ${diff} hari lagi</div>`);
+      }
+    }
+  });
+
+  box.innerHTML = warning.length ? warning.join('') : 'Belum ada termin yang mendekati habis.';
+}
+
+document.addEventListener('DOMContentLoaded', cekTerminReminder);
+
+</script>
+<style>
+:root{
+  --bg:#0a0d12;--surface:#111620;--surface2:#171d2a;--surface3:#1e2638;
+  --border:#232d3f;--border2:#2d3a52;
+  --teal:#41d9c7;--teal2:#2ab8a7;--teal-glow:rgba(65,217,199,.12);
+  --amber:#f5a623;--green:#52c97a;--red:#f06060;--blue:#5b8dee;
+  --text:#dde4f0;--muted:#7a8aab;--dim:#3d4d66;
+  --radius:12px;--sidebar:248px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden;}
+
+/* ========= LOGIN ========= */
+#loginScreen{
+  position:fixed;inset:0;z-index:9999;
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  background-image:radial-gradient(ellipse 60% 50% at 50% 0%,rgba(65,217,199,.08) 0%,transparent 70%);
+}
+.login-box{
+  width:420px;max-width:94vw;
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:20px;padding:40px 36px;
+  box-shadow:0 24px 64px rgba(0,0,0,.5);
+  animation:fadeUp .4s ease;
+}
+@keyframes fadeUp{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
+.login-logo{display:flex;align-items:center;gap:12px;margin-bottom:32px;}
+.login-logo-mark{
+  width:44px;height:44px;border-radius:12px;
+  background:linear-gradient(135deg,var(--teal),var(--teal2));
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 20px rgba(65,217,199,.3);
+}
+.login-logo-text .name{font-size:17px;font-weight:700;color:var(--text);}
+.login-logo-text .sub{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-top:1px;}
+.login-title{font-size:22px;font-weight:700;margin-bottom:6px;}
+.login-sub{font-size:13px;color:var(--muted);margin-bottom:28px;line-height:1.6;}
+.role-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:24px;}
+.role-tab{
+  padding:12px;border-radius:10px;text-align:center;cursor:pointer;
+  border:1.5px solid var(--border2);background:var(--surface2);
+  font-size:13px;font-weight:600;color:var(--muted);transition:.2s;
+}
+.role-tab:hover{border-color:var(--teal);color:var(--text);}
+.role-tab.active{border-color:var(--teal);background:var(--teal-glow);color:var(--teal);}
+.role-tab .role-icon{font-size:20px;display:block;margin-bottom:4px;}
+.lg{margin-bottom:16px;}
+.lg label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;}
+.lc{width:100%;padding:11px 14px;background:var(--surface2);border:1.5px solid var(--border2);border-radius:9px;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;outline:none;transition:.2s;}
+.lc:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(65,217,199,.1);}
+.login-btn{width:100%;padding:13px;border-radius:10px;background:var(--teal);color:#0a0d12;border:none;font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;transition:.2s;margin-top:4px;}
+.login-btn:hover{background:var(--teal2);box-shadow:0 0 20px rgba(65,217,199,.3);}
+.login-hint{margin-top:20px;padding:14px;background:var(--surface2);border-radius:9px;font-size:12px;color:var(--muted);line-height:1.7;}
+.login-hint b{color:var(--text);}
+.login-error{color:var(--red);font-size:12px;margin-top:8px;display:none;}
+
+/* ========= APP SHELL ========= */
+#app{display:none;}
+#app.show{display:flex;height:100vh;}
+
+/* ========= SIDEBAR ========= */
+.sidebar{
+  width:var(--sidebar);flex-shrink:0;
+  background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;height:100vh;position:sticky;top:0;overflow-y:auto;
+}
+.sb-logo{padding:22px 20px 18px;border-bottom:1px solid var(--border);}
+.sb-logo-row{display:flex;align-items:center;gap:10px;}
+.sb-logo-mark{width:36px;height:36px;border-radius:9px;background:linear-gradient(135deg,var(--teal),var(--teal2));display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.sb-logo-name{font-size:15px;font-weight:700;color:var(--text);}
+.sb-logo-sub{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-top:1px;}
+.user-chip{
+  margin-top:12px;padding:10px 12px;border-radius:9px;
+  background:var(--surface2);border:1px solid var(--border);
+  display:flex;align-items:center;gap:9px;
+}
+.user-av{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;}
+.av-teal{background:rgba(65,217,199,.2);color:var(--teal);}
+.av-amber{background:rgba(245,166,35,.2);color:var(--amber);}
+.av-green{background:rgba(82,201,122,.2);color:var(--green);}
+.av-red{background:rgba(240,96,96,.2);color:var(--red);}
+.av-blue{background:rgba(91,141,238,.2);color:var(--blue);}
+.user-info .uname{font-size:12px;font-weight:600;color:var(--text);}
+.user-info .urole{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;}
+.role-badge{margin-left:auto;padding:2px 7px;border-radius:20px;font-size:9px;font-weight:700;text-transform:uppercase;}
+.rb-admin{background:rgba(91,141,238,.15);color:var(--blue);border:1px solid rgba(91,141,238,.3);}
+.rb-terapis{background:rgba(65,217,199,.12);color:var(--teal);border:1px solid rgba(65,217,199,.3);}
+
+.sb-nav{padding:14px 12px;flex:1;}
+.sb-section{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:2px;padding:10px 8px 4px;}
+.sb-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:9px;
+  cursor:pointer;font-size:13px;font-weight:500;
+  color:var(--muted);transition:.15s;margin-bottom:2px;
+  position:relative;
+}
+.sb-item:hover{background:var(--surface2);color:var(--text);}
+.sb-item.active{background:var(--teal-glow);color:var(--teal);border:1px solid rgba(65,217,199,.15);}
+.sb-item svg{width:16px;height:16px;flex-shrink:0;}
+.sb-item.hidden-terapis{display:none;}
+
+.sb-bottom{padding:12px;border-top:1px solid var(--border);}
+.logout-btn{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;border-radius:9px;background:rgba(240,96,96,.08);border:1px solid rgba(240,96,96,.2);color:var(--red);font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;font-weight:600;cursor:pointer;transition:.15s;}
+.logout-btn:hover{background:rgba(240,96,96,.15);}
+
+/* ========= MAIN ========= */
+.main-area{flex:1;overflow-y:auto;display:flex;flex-direction:column;}
+.topbar{
+  position:sticky;top:0;z-index:50;
+  background:rgba(10,13,18,.88);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border);
+  padding:15px 28px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.tb-left .page-title{font-size:17px;font-weight:700;}
+.tb-left .page-sub{font-size:12px;color:var(--muted);margin-top:1px;}
+.tb-right{display:flex;gap:10px;align-items:center;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(82,201,122,.4)}50%{box-shadow:0 0 0 5px rgba(82,201,122,0)}}
+.content{padding:24px 28px;flex:1;}
+.page{display:none;}
+.page.active{display:block;}
+
+/* ========= BUTTONS ========= */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:8px;font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:.15s;}
+.btn svg{width:14px;height:14px;}
+.btn-primary{background:var(--teal);color:#0a0d12;}
+.btn-primary:hover{background:var(--teal2);box-shadow:0 0 16px rgba(65,217,199,.25);}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border2);}
+.btn-secondary:hover{border-color:var(--teal);color:var(--teal);}
+.btn-danger{background:rgba(240,96,96,.12);color:var(--red);border:1px solid rgba(240,96,96,.25);}
+.btn-danger:hover{background:rgba(240,96,96,.22);}
+.btn-success{background:rgba(82,201,122,.12);color:var(--green);border:1px solid rgba(82,201,122,.25);}
+.btn-success:hover{background:rgba(82,201,122,.22);}
+.btn-warning{background:rgba(245,166,35,.12);color:var(--amber);border:1px solid rgba(245,166,35,.25);}
+.btn-sm{padding:6px 12px;font-size:12px;}
+.btn-xs{padding:3px 9px;font-size:11px;border-radius:6px;}
+
+/* ========= STAT CARDS ========= */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;position:relative;overflow:hidden;}
+.stat-card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;}
+.stat-card.c1::after{background:linear-gradient(90deg,var(--teal),transparent);}
+.stat-card.c2::after{background:linear-gradient(90deg,var(--amber),transparent);}
+.stat-card.c3::after{background:linear-gradient(90deg,var(--green),transparent);}
+.stat-card.c4::after{background:linear-gradient(90deg,var(--red),transparent);}
+.stat-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-weight:600;}
+.stat-val{font-size:26px;font-weight:800;margin:6px 0 2px;font-family:'JetBrains Mono';}
+.stat-card.c1 .stat-val{color:var(--teal);}
+.stat-card.c2 .stat-val{color:var(--amber);}
+.stat-card.c3 .stat-val{color:var(--green);}
+.stat-card.c4 .stat-val{color:var(--red);}
+.stat-note{font-size:11px;color:var(--muted);}
+
+/* ========= PANEL ========= */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:20px;}
+.panel-hd{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.panel-title{font-size:14px;font-weight:700;}
+.panel-body{padding:20px;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+
+/* ========= TABLE ========= */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{text-align:left;padding:10px 14px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:12px 14px;border-bottom:1px solid rgba(35,45,63,.6);vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(65,217,199,.02);}
+
+/* ========= BADGE ========= */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;}
+.b-green{background:rgba(82,201,122,.12);color:var(--green);}
+.b-red{background:rgba(240,96,96,.12);color:var(--red);}
+.b-amber{background:rgba(245,166,35,.12);color:var(--amber);}
+.b-teal{background:rgba(65,217,199,.12);color:var(--teal);}
+.b-gray{background:rgba(122,138,171,.12);color:var(--muted);}
+.b-blue{background:rgba(91,141,238,.12);color:var(--blue);}
+
+/* ========= CHECKBOX ========= */
+.chk-wrap{display:flex;align-items:center;gap:8px;cursor:pointer;}
+.chk-box{width:26px;height:26px;border-radius:7px;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;transition:.15s;cursor:pointer;background:var(--surface2);}
+.chk-box.on{background:var(--green);border-color:var(--green);}
+.chk-box.off-x{background:var(--red);border-color:var(--red);}
+.chk-box svg{display:none;width:14px;height:14px;color:#fff;}
+.chk-box.on svg,.chk-box.off-x svg{display:block;}
+
+/* ========= DATE NAV ========= */
+.date-nav{display:flex;align-items:center;gap:8px;}
+.date-disp{font-family:'JetBrains Mono';font-size:12px;font-weight:500;padding:7px 14px;background:var(--surface2);border-radius:8px;border:1px solid var(--border2);min-width:156px;text-align:center;}
+.date-btn{width:30px;height:30px;border-radius:7px;background:var(--surface2);border:1px solid var(--border2);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:.15s;}
+.date-btn:hover{border-color:var(--teal);color:var(--teal);}
+
+/* ========= FILTER ROW ========= */
+.filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.fc{padding:7px 12px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:12px;outline:none;transition:.15s;}
+.fc:focus{border-color:var(--teal);}
+select.fc option{background:var(--surface2);}
+
+/* ========= MODAL ========= */
+.modal-overlay{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.7);backdrop-filter:blur(5px);align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:28px;width:540px;max-width:95vw;max-height:92vh;overflow-y:auto;animation:fadeUp .2s ease;}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:22px;display:flex;align-items:center;gap:10px;}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;padding-top:20px;border-top:1px solid var(--border);}
+
+/* ========= FORM ========= */
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.fg{margin-bottom:16px;}
+.fg label{display:block;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;}
+.form-control{width:100%;padding:10px 14px;background:var(--surface2);border:1.5px solid var(--border2);border-radius:9px;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;transition:.15s;outline:none;}
+.form-control:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(65,217,199,.09);}
+select.form-control option{background:var(--surface2);}
+
+/* ========= EMPTY STATE ========= */
+.empty{text-align:center;padding:52px 24px;color:var(--muted);}
+.empty .ei{font-size:38px;margin-bottom:14px;opacity:.35;}
+.empty h3{font-size:15px;font-weight:600;color:var(--text);margin-bottom:6px;}
+.empty p{font-size:13px;line-height:1.6;}
+
+/* ========= AVATAR ========= */
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;}
+
+/* ========= PAY ROW ========= */
+.pay-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.pay-row:last-child{border:none;font-weight:700;font-size:15px;color:var(--teal);}
+.pay-lbl{color:var(--muted);}
+
+/* ========= REPORT ========= */
+.report-filter{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:20px;}
+.sum-box{background:rgba(65,217,199,.04);border:1px solid rgba(65,217,199,.18);border-radius:var(--radius);padding:20px;}
+
+/* ========= TOAST ========= */
+.toast-wrap{position:fixed;bottom:24px;right:24px;z-index:9998;display:flex;flex-direction:column;gap:8px;}
+.toast{background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:12px 18px;font-size:13px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 32px rgba(0,0,0,.4);min-width:260px;animation:fadeUp .2s ease;}
+.toast.ok{border-left:3px solid var(--green);}
+.toast.info{border-left:3px solid var(--teal);}
+.toast.warn{border-left:3px solid var(--red);}
+
+/* ========= INLINE EDIT ========= */
+.ie{background:transparent;border:none;border-bottom:1.5px solid transparent;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;width:100%;outline:none;padding:2px 4px;transition:.15s;}
+.ie:hover,.ie:focus{border-bottom-color:var(--teal);background:rgba(65,217,199,.04);}
+.ie-select{background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;padding:3px 6px;outline:none;}
+
+
+.term-active{
+background:rgba(82,201,122,.12);
+color:var(--green);
+padding:4px 10px;
+border-radius:20px;
+font-size:11px;
+font-weight:700;
+}
+
+.term-expired{
+background:rgba(240,96,96,.12);
+color:var(--red);
+padding:4px 10px;
+border-radius:20px;
+font-size:11px;
+font-weight:700;
+}
+
+/* ========= MISC ========= */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+.mono{font-family:'JetBrains Mono';}
+.text-muted{color:var(--muted);}
+.divider{height:1px;background:var(--border);margin:16px 0;}
+
+/* ========= TERAPIS VIEW BADGE ========= */
+.my-sesi-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;background:rgba(65,217,199,.1);color:var(--teal);border:1px solid rgba(65,217,199,.2);}
+</style>
+</head>
+<body>
+
+<!-- ==================== LOGIN ==================== -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="login-logo-mark">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M11 2C6.03 2 2 6.03 2 11s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 3.5a3 3 0 110 6 3 3 0 010-6zm0 12.5c-2.67 0-5.03-1.35-6.43-3.4.04-2.13 4.29-3.3 6.43-3.3 2.13 0 6.38 1.17 6.43 3.3C16.03 16.65 13.67 18 11 18z" fill="white"/></svg>
+      </div>
+      <div class="login-logo-text">
+        <div class="name">Klinik Tumbuh Kembang</div>
+        <div class="sub">Sistem Manajemen</div>
+      </div>
+    </div>
+    <div class="login-title">Selamat datang</div>
+    <div class="login-sub">Pilih peran dan masuk untuk melanjutkan.</div>
+    <div class="role-tabs">
+      <div class="role-tab active" id="roleAdmin" onclick="setRole('admin')"><span class="role-icon">🛡️</span>Admin</div>
+      <div class="role-tab" id="roleTerapis" onclick="setRole('terapis')"><span class="role-icon">🩺</span>Terapis</div>
+    </div>
+    <div class="lg">
+      <label>Username</label>
+      <input class="lc" id="loginUser" type="text" placeholder="Masukkan username" autocomplete="off">
+    </div>
+    <div class="lg">
+      <label>Password</label>
+      <input class="lc" id="loginPass" type="password" placeholder="Masukkan password">
+    </div>
+    <div class="login-error" id="loginError">❌ Username atau password salah.</div>
+    <button class="login-btn" onclick="doLogin()">Masuk →</button>
+    <div class="login-hint">
+      <b>Demo Admin</b> — user: <b>admin</b> / pass: <b>admin123</b><br>
+      <b>Demo Terapis</b> — pilih dari daftar terapis yang sudah dibuat admin, atau gunakan user: <b>terapis</b> / pass: <b>1234</b>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== APP ==================== -->
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-logo">
+      <div class="sb-logo-row">
+        <div class="sb-logo-mark">
+          <svg width="20" height="20" viewBox="0 0 22 22" fill="none"><path d="M11 2C6.03 2 2 6.03 2 11s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm0 3.5a3 3 0 110 6 3 3 0 010-6zm0 12.5c-2.67 0-5.03-1.35-6.43-3.4.04-2.13 4.29-3.3 6.43-3.3 2.13 0 6.38 1.17 6.43 3.3C16.03 16.65 13.67 18 11 18z" fill="white"/></svg>
+        </div>
+        <div><div class="sb-logo-name">TumbuhKembang</div><div class="sb-logo-sub">Klinik</div></div>
+      </div>
+      <div class="user-chip">
+        <div class="av av-teal" id="sbAvatar">A</div>
+        <div class="user-info"><div class="uname" id="sbName">—</div><div class="urole" id="sbRole">—</div></div>
+        <div class="role-badge rb-admin" id="sbBadge">—</div>
+      </div>
+    </div>
+    <nav class="sb-nav">
+      <div class="sb-section">Utama</div>
+      <div class="sb-item active" onclick="goto('dashboard')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h5v5H2V2zm0 7h5v5H2V9zm7-7h5v5H9V2zm0 7h5v5H9V9z"/></svg>Dashboard</div>
+      <div class="sb-item" onclick="goto('jadwal')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11 1h-1V0H9v1H5V0H4v1H3C1.9 1 1 1.9 1 3v11c0 1.1.9 2 2 2h9c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm1 13H3V5h9v9z"/></svg>Jadwal Terapi</div>
+      <div class="sb-item" onclick="goto('kehadiran')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/></svg>Absensi Real-time</div>
+      <div class="sb-section">Data</div>
+      <div class="sb-item" onclick="goto('pasien')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 8a3 3 0 100-6 3 3 0 000 6zm5 5a1 1 0 01-1 1H4a1 1 0 01-1-1v-.5C3 10.6 5.24 9 8 9s5 1.6 5 3.5v.5z"/></svg>Data Pasien</div>
+      <div class="sb-item" onclick="goto('terapis')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 3.5a2.5 2.5 0 115 0 2.5 2.5 0 01-5 0zM3 10c0-1.66 2.24-3 5-3s5 1.34 5 3v.5H3V10z"/></svg>Data Terapis</div>
+      <div class="sb-item" onclick="goto('pembayaran')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 3a1 1 0 011-1h12a1 1 0 011 1v2H2V3zm0 4h14v6a1 1 0 01-1 1H2a1 1 0 01-1-1V7z"/></svg>Pembayaran</div>
+      <div class="sb-section">Laporan</div>
+      <div class="sb-item" onclick="goto('laporan')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 0a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V5l-5-5H4zm4 1.5L12.5 6H10a2 2 0 01-2-2V1.5z"/></svg>Laporan & Export</div>
+      <div class="sb-section admin-only">Pengaturan</div>
+      <div class="sb-item admin-only" onclick="goto('akun')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a3.5 3.5 0 100 7A3.5 3.5 0 008 1zM4.5 8A4.5 4.5 0 010 3.5 4.5 4.5 0 014.5-1h7A4.5 4.5 0 0116 3.5 4.5 4.5 0 0111.5 8h-7zM2 11.5A1.5 1.5 0 013.5 10h9a1.5 1.5 0 010 3h-9A1.5 1.5 0 012 11.5z"/></svg>Kelola Akun</div>
+    </nav>
+    <div class="sb-bottom">
+      <button class="logout-btn" onclick="doLogout()">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M10 12.5a.5.5 0 01-.5.5h-8a.5.5 0 01-.5-.5v-9a.5.5 0 01.5-.5h8a.5.5 0 01.5.5v2a.5.5 0 001 0v-2A1.5 1.5 0 009.5 2h-8A1.5 1.5 0 000 3.5v9A1.5 1.5 0 001.5 14h8a1.5 1.5 0 001.5-1.5v-2a.5.5 0 00-1 0v2z"/><path d="M15.854 8.354a.5.5 0 000-.708l-3-3a.5.5 0 00-.708.708L14.293 7.5H5.5a.5.5 0 000 1h8.793l-2.147 2.146a.5.5 0 00.708.708l3-3z"/></svg>
+        Keluar
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <div class="main-area">
+    <div class="topbar">
+      <div class="tb-left">
+        <div class="page-title" id="pageTitle">Dashboard</div>
+        <div class="page-sub" id="pageSub">Selamat datang di sistem manajemen klinik</div>
+      </div>
+      <div class="tb-right">
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)"><div class="live-dot"></div>Live</div>
+        <button class="btn btn-primary btn-sm" onclick="openModal('mJadwal')" id="btnTambahJadwal">
+          <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a.75.75 0 01.75.75v4.5h4.5a.75.75 0 010 1.5h-4.5v4.5a.75.75 0 01-1.5 0v-4.5h-4.5a.75.75 0 010-1.5h4.5v-4.5A.75.75 0 018 2z"/></svg>
+          Upload Jadwal
+        </button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ===== DASHBOARD ===== -->
+      <div class="page active" id="page-dashboard">
+        <div class="stats-row">
+          <div class="stat-card c1"><div class="stat-lbl">Sesi Hari Ini</div><div class="stat-val" id="ds1">0</div><div class="stat-note">terjadwal</div></div>
+          <div class="stat-card c2"><div class="stat-lbl">Sudah Hadir</div><div class="stat-val" id="ds2">0</div><div class="stat-note">dari sesi hari ini</div></div>
+          <div class="stat-card c3"><div class="stat-lbl">Pendapatan Hari Ini</div><div class="stat-val mono" id="ds3" style="font-size:18px">Rp 0</div><div class="stat-note">lunas</div></div>
+          <div class="stat-card c4"><div class="stat-lbl">Total Pasien</div><div class="stat-val" id="ds4">0</div><div class="stat-note">terdaftar</div></div>
+        </div>
+        <div class="grid2">
+          <div class="panel">
+            <div class="panel-hd"><span class="panel-title">Sesi Hari Ini</span><div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)"><div class="live-dot"></div>Real-time</div></div>
+            <div class="tbl-wrap"><table><thead><tr><th>Jam</th><th>Pasien</th><th>Terapis</th><th>Jenis</th><th>Status</th></tr></thead><tbody id="tbDash"></tbody></table></div>
+          </div>
+          <div class="panel">
+            <div class="panel-hd"><span class="panel-title">Rekap Pembayaran Hari Ini</span></div>
+            <div class="panel-body" id="rekapDash"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== JADWAL ===== -->
+      <div class="page" id="page-jadwal">
+        <div class="panel">
+          <div class="panel-hd">
+            <span class="panel-title">Jadwal Terapi</span>
+            <div class="filter-row">
+              <div class="date-nav">
+                <button class="date-btn" onclick="prevDay()">‹</button>
+                <div class="date-disp" id="jadwalDate">—</div>
+                <button class="date-btn" onclick="nextDay()">›</button>
+              </div>
+              <select class="fc" id="fJdTerapis" onchange="renderJadwal()"><option value="">Semua Terapis</option></select>
+              <select class="fc" id="fJdJenis" onchange="renderJadwal()"><option value="">Semua Jenis</option><option>Terapi Wicara</option><option>Terapi Sensori Integrasi</option><option>Terapi Okupasi</option><option>Fisioterapi</option><option>Terapi Perilaku</option></select>
+            </div>
+          </div>
+          <div class="tbl-wrap"><table><thead><tr><th>Waktu</th><th>Pasien</th><th>Terapis</th><th>Jenis Terapi</th><th>Lokasi Terapis</th><th>Tarif</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tbJadwal"></tbody></table></div>
+        </div>
+      </div>
+
+      
+<div class="panel">
+<div class="panel-hd">
+<span class="panel-title">📅 Kalender Mingguan Jadwal Terapi</span>
+</div>
+<div class="panel-body">
+<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;font-size:12px">
+<div style="padding:10px;background:var(--surface2);border-radius:10px">Senin</div>
+<div style="padding:10px;background:var(--surface2);border-radius:10px">Selasa</div>
+<div style="padding:10px;background:var(--surface2);border-radius:10px">Rabu</div>
+<div style="padding:10px;background:var(--surface2);border-radius:10px">Kamis</div>
+<div style="padding:10px;background:var(--surface2);border-radius:10px">Jumat</div>
+<div style="padding:10px;background:var(--surface2);border-radius:10px">Sabtu</div>
+<div style="padding:10px;background:var(--surface2);border-radius:10px">Minggu</div>
+</div>
+</div>
+</div>
+
+<!-- ===== KEHADIRAN ===== -->
+      <div class="page" id="page-kehadiran">
+        <div class="panel">
+          <div class="panel-hd">
+            <span class="panel-title" style="display:flex;align-items:center;gap:8px"><div class="live-dot"></div>Absensi Real-time</span>
+            <div class="date-nav">
+              <button class="date-btn" onclick="prevDay()">‹</button>
+              <div class="date-disp" id="kehadiranDate">—</div>
+              <button class="date-btn" onclick="nextDay()">›</button>
+            </div>
+          </div>
+          <div class="panel-body"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px" id="kProgress"></div></div>
+          <div class="tbl-wrap"><table><thead><tr><th>Jam</th><th>Pasien</th><th>Terapis</th><th>Jenis Terapi</th><th>Tarif</th><th>✓ Hadir</th><th>✗ Absen</th><th>Keterangan</th></tr></thead><tbody id="tbKehadiran"></tbody></table></div>
+        </div>
+      </div>
+
+      
+<div class="panel" style="margin-bottom:20px">
+<div class="panel-hd">
+<span class="panel-title">⏰ Reminder Termin Hampir Habis</span>
+</div>
+<div class="panel-body">
+<div id="terminReminder" style="font-size:13px;color:var(--text)">
+Belum ada termin yang mendekati habis.
+</div>
+</div>
+</div>
+
+<!-- ===== PASIEN ===== -->
+      <div class="page" id="page-pasien">
+        <div class="panel">
+          <div class="panel-hd">
+            <span class="panel-title">Data Pasien</span>
+            <div class="filter-row">
+              <input class="fc" id="searchPasien" placeholder="🔍 Cari nama / diagnosa..." onkeyup="renderPasien()" style="min-width:200px">
+              <button class="btn btn-success btn-sm admin-only">⬆ Upload Pasien Excel</button><button class="btn btn-primary btn-sm admin-only" onclick="openModal('mPasien')">+ Tambah Pasien</button>
+            </div>
+          </div>
+          <div class="tbl-wrap"><table><thead><tr><th>ID</th><th>Nama Pasien</th><th>Usia</th><th>Diagnosa</th><th>Nama Wali</th><th>Telepon</th><th>Jenis Terapi</th><th>Aksi</th></tr></thead><tbody id="tbPasien"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ===== TERAPIS ===== -->
+      <div class="page" id="page-terapis">
+        <div class="panel">
+          <div class="panel-hd">
+            <span class="panel-title">Data Terapis</span>
+            <div style="display:flex;gap:8px"><button class="btn btn-success btn-sm admin-only">⬆ Upload Terapis Excel</button><button class="btn btn-primary btn-sm admin-only" onclick="openModal('mTerapis')">+ Tambah Terapis</button></div>
+          </div>
+          <div class="tbl-wrap"><table><thead><tr><th>Terapis</th><th>Spesialisasi</th><th>No. STR</th><th>Hari Kerja</th><th>Username Login</th><th>Sesi Bulan Ini</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="tbTerapis"></tbody></table></div>
+        </div>
+      </div>
+
+      <!-- ===== PEMBAYARAN ===== -->
+      <div class="page" id="page-pembayaran">
+        <div class="stats-row" style="grid-template-columns:repeat(3,1fr)">
+          <div class="stat-card c2"><div class="stat-lbl">Pendapatan Bulan Ini</div><div class="stat-val mono" id="pb1" style="font-size:16px">Rp 0</div><div class="stat-note">sesi lunas</div></div>
+          <div class="stat-card c3"><div class="stat-lbl">Sesi Terbayar</div><div class="stat-val" id="pb2">0</div><div class="stat-note">sesi</div></div>
+          <div class="stat-card c4"><div class="stat-lbl">Belum Lunas</div><div class="stat-val" id="pb3">0</div><div class="stat-note">sesi</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd">
+            <span class="panel-title">Riwayat Pembayaran</span>
+            <div class="filter-row">
+              <select class="fc" id="fBulan" onchange="renderPembayaran()"><option value="">Semua Bulan</option></select>
+              <select class="fc" id="fStatusBayar" onchange="renderPembayaran()"><option value="">Semua Status</option><option>Lunas</option><option>Belum Lunas</option></select>
+            </div>
+          </div>
+          <div class="tbl-wrap"><table><thead><tr><th>Tanggal</th><th>Pasien</th><th>Terapis</th><th>Jenis Terapi</th><th>Tarif</th><th>Kehadiran</th><th>Status Bayar</th><th>Aksi</th></tr></thead><tbody id="tbPembayaran"></tbody></table></div>
+        </div>
+      </div>
+
+      
+<div class="panel">
+<div class="panel-hd">
+<span class="panel-title">📤 Import & Template Excel</span>
+</div>
+<div class="panel-body">
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px">
+<button class="btn btn-success">Download Template Pasien</button>
+<button class="btn btn-success">Download Template Jadwal</button>
+<button class="btn btn-success">Download Template Terapis</button>
+</div>
+
+<div style="background:rgba(240,96,96,.08);border:1px solid rgba(240,96,96,.2);padding:16px;border-radius:10px">
+<div style="font-weight:700;margin-bottom:8px">Import Error Preview</div>
+<div style="font-size:13px;color:var(--muted)">
+Preview kesalahan upload akan muncul di sini apabila format Excel tidak sesuai.
+</div>
+</div>
+</div>
+</div>
+
+<!-- ===== LAPORAN ===== -->
+      <div class="page" id="page-laporan">
+        <div class="report-filter">
+          <div class="panel-title" style="margin-bottom:16px">Filter Laporan</div>
+          <div class="form-row">
+            <div class="fg"><label>Dari Tanggal</label><input type="date" class="form-control" id="rDari"></div>
+            <div class="fg"><label>Sampai Tanggal</label><input type="date" class="form-control" id="rSampai"></div>
+          </div>
+          <div class="form-row">
+            <div class="fg"><label>Terapis</label><select class="form-control" id="rTerapis"><option value="">Semua Terapis</option><option>Terapis Remedial</option><option>Tutor Art</option><option>Tutor Musik</option><option>Terapi Remedial</option><option>Sesi Musik</option><option>Sesi Art</option></select></div>
+            <div class="fg"><label>Jenis Terapi</label><select class="form-control" id="rJenis"><option value="">Semua Jenis</option><option>Terapi Wicara</option><option>Terapi Sensori Integrasi</option><option>Terapi Okupasi</option><option>Fisioterapi</option><option>Terapi Perilaku</option><option>Terapis Remedial</option><option>Tutor Art</option><option>Tutor Musik</option><option>Terapi Remedial</option><option>Sesi Musik</option><option>Sesi Art</option></select></div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-secondary" onclick="previewLaporan()">👁 Preview</button>
+            <button class="btn btn-success" onclick="exportExcel()">📊 Export Excel (3 Sheet)</button>
+          </div>
+        </div>
+        <div id="laporanPreview" style="display:none">
+          <div class="sum-box" style="margin-bottom:20px" id="laporanSum"></div>
+          <div class="panel"><div class="panel-hd"><span class="panel-title">Detail Sesi</span></div>
+          <div class="tbl-wrap"><table><thead><tr><th>Tanggal</th><th>Pasien</th><th>Terapis</th><th>Jenis Terapi</th><th>Jam</th><th>Kehadiran</th><th>Tarif</th><th>Status Bayar</th></tr></thead><tbody id="tbLaporan"></tbody></table></div></div>
+        
+<div class="panel">
+<div class="panel-hd">
+<span class="panel-title">🕓 Riwayat Perubahan Jadwal</span>
+</div>
+<div class="tbl-wrap">
+<table>
+<thead>
+<tr>
+<th>Tanggal</th>
+<th>Pasien</th>
+<th>Perubahan</th>
+<th>User</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td colspan="4" style="text-align:center;color:var(--muted);padding:20px">
+Belum ada riwayat perubahan jadwal
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+
+</div>
+      </div>
+
+      <!-- ===== AKUN ===== -->
+      <div class="page" id="page-akun">
+        <div class="panel" style="margin-bottom:20px">
+          <div class="panel-hd"><span class="panel-title">Kelola Akun Login</span><button class="btn btn-primary btn-sm" onclick="openModal('mAkun')">+ Tambah Akun</button></div>
+          <div class="tbl-wrap"><table><thead><tr><th>Nama</th><th>Username</th><th>Role</th><th>Terapis Terhubung</th><th>Aksi</th></tr></thead><tbody id="tbAkun"></tbody></table></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><span class="panel-title">Info Hak Akses</span></div>
+          <div class="panel-body">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+              <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:16px">
+                <div style="font-size:13px;font-weight:700;color:var(--blue);margin-bottom:10px">🛡️ Admin</div>
+                <div style="font-size:12px;color:var(--muted);line-height:2">✓ Semua menu<br>✓ Tambah/edit/hapus semua data<br>✓ Kelola akun terapis<br>✓ Export laporan<br>✓ Reset data<br>✓ Lihat semua terapis</div>
+              </div>
+              <div style="background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:16px">
+                <div style="font-size:13px;font-weight:700;color:var(--teal);margin-bottom:10px">🩺 Terapis</div>
+                <div style="font-size:12px;color:var(--muted);line-height:2">✓ Dashboard (sesi sendiri)<br>✓ Jadwal (sesi sendiri)<br>✓ Absensi (sesi sendiri)<br>✓ Lihat data pasien<br>✓ Lihat semua terapis<br>✓ Lihat laporan sendiri</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main-area -->
+</div><!-- /app -->
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- Modal Jadwal -->
+<div class="modal-overlay" id="mJadwal">
+  <div class="modal">
+    <div class="modal-title">📅 Tambah Jadwal Terapi</div>
+    <div class="form-row">
+      <div class="fg"><label>Pasien *</label><select class="form-control" id="jPasien"><option>Terapis Remedial</option><option>Tutor Art</option><option>Tutor Musik</option><option>Terapi Remedial</option><option>Sesi Musik</option><option>Sesi Art</option></select></div>
+      <div class="fg"><label>Terapis *</label><select class="form-control" id="jTerapis"><option>Terapis Remedial</option><option>Tutor Art</option><option>Tutor Musik</option><option>Terapi Remedial</option><option>Sesi Musik</option><option>Sesi Art</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Tanggal *</label><input type="date" class="form-control" id="jTgl"></div>
+      <div class="fg"><label>Jam *</label><input type="time" class="form-control" id="jJam"></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Jenis Terapi *</label><select class="form-control" id="jJenis"><option>Terapi Wicara</option><option>Terapi Sensori Integrasi</option><option>Terapi Okupasi</option><option>Fisioterapi</option><option>Terapi Perilaku</option><option>Terapis Remedial</option><option>Tutor Art</option><option>Tutor Musik</option><option>Terapi Remedial</option><option>Sesi Musik</option><option>Sesi Art</option></select></div>
+      <div class="fg"><label>Lokasi Terapis</label><input type="text" class="form-control" id="jLokasi" placeholder="Cabang / Home Visit / Klinik Utama"></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Tarif (Rp) *</label><input type="number" class="form-control" id="jTarif" placeholder="150000" step="25000"></div>
+      <div class="fg"><label>Durasi (menit)</label><input type="number" class="form-control" id="jDurasi" value="60"></div>
+    </div>
+    
+<div class="form-row">
+  <div class="fg">
+    <label>Jadwal Berulang</label>
+    <select class="form-control" id="jRepeat">
+      <option value="none">Tidak Berulang</option>
+      <option value="weekly">Mingguan</option>
+      <option value="monthly">Bulanan</option>
+    </select>
+  </div>
+  <div class="fg">
+    <label>Sampai Tanggal</label>
+    <input type="date" class="form-control" id="jRepeatUntil">
+  </div>
+</div>
+
+<div class="fg"><label>Catatan</label><input type="text" class="form-control" id="jCatatan" placeholder="Opsional"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('mJadwal')">Batal</button>
+      <button class="btn btn-primary" onclick="simpanJadwal()">Simpan Jadwal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Edit Jadwal -->
+<div class="modal-overlay" id="mEditJadwal">
+  <div class="modal">
+    <div class="modal-title">✏️ Edit Jadwal</div>
+    <input type="hidden" id="eJadwalId">
+    <div class="form-row">
+      <div class="fg"><label>Pasien</label><select class="form-control" id="ejPasien"></select></div>
+      <div class="fg"><label>Terapis</label><select class="form-control" id="ejTerapis"></select></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Tanggal</label><input type="date" class="form-control" id="ejTgl"></div>
+      <div class="fg"><label>Jam</label><input type="time" class="form-control" id="ejJam"></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Jenis Terapi</label><select class="form-control" id="ejJenis"><option>Terapi Wicara</option><option>Terapi Sensori Integrasi</option><option>Terapi Okupasi</option><option>Fisioterapi</option><option>Terapi Perilaku</option></select></div>
+      <div class="fg"><label>Lokasi Terapis</label><input type="text" class="form-control" id="ejLokasi" placeholder="Cabang / Home Visit / Klinik Utama"></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Tarif (Rp)</label><input type="number" class="form-control" id="ejTarif" step="25000"></div>
+      <div class="fg"><label>Durasi (menit)</label><input type="number" class="form-control" id="ejDurasi"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('mEditJadwal')">Batal</button>
+      <button class="btn btn-primary" onclick="updateJadwal()">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Pasien -->
+<div class="modal-overlay" id="mPasien">
+  <div class="modal">
+    <div class="modal-title" id="mPasienTitle">👤 Tambah Data Pasien</div>
+    <input type="hidden" id="pEditId">
+    
+<div class="form-row">
+  <div class="fg"><label>Nomor Rekam Medis *</label><input type="text" class="form-control" id="pRm"></div>
+  <div class="fg"><label>Dokter Penanggung Jawab</label><input type="text" class="form-control" id="pDokter"></div>
+</div>
+<div class="fg"><label>Periode Termin Aktif Sampai</label><input type="date" class="form-control" id="pTermin"></div>
+
+<div class="form-row">
+      <div class="fg"><label>Nama Lengkap Anak *</label><input type="text" class="form-control" id="pNama"></div>
+      <div class="fg"><label>Tanggal Lahir *</label><input type="date" class="form-control" id="pTgl"></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Nama Wali *</label><input type="text" class="form-control" id="pWali"></div>
+      <div class="fg"><label>No. Telepon</label><input type="text" class="form-control" id="pTelp" placeholder="08xxxxxxxxxx"></div>
+    </div>
+    <div class="fg"><label>Diagnosa / Kondisi</label><input type="text" class="form-control" id="pDiagnosa" placeholder="Contoh: Speech Delay, Autisme Ringan, ADHD..."></div>
+    <div class="fg"><label>Alamat</label><input type="text" class="form-control" id="pAlamat" placeholder="Alamat rumah (opsional)"></div>
+    
+<div class="fg">
+<label>Jenis Terapi</label>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--surface2);padding:14px;border-radius:10px;border:1px solid var(--border2)">
+<label><input type="checkbox" value="Terapi Wicara"> Terapi Wicara</label>
+<label><input type="checkbox" value="Terapi Sensori Integrasi"> Terapi Sensori Integrasi</label>
+<label><input type="checkbox" value="Terapi Okupasi"> Terapi Okupasi</label>
+<label><input type="checkbox" value="Fisioterapi"> Fisioterapi</label>
+<label><input type="checkbox" value="Terapi Perilaku"> Terapi Perilaku</label>
+<label><input type="checkbox" value="Terapi Remedial"> Terapi Remedial</label>
+<label><input type="checkbox" value="Sesi Musik"> Sesi Musik</label>
+<label><input type="checkbox" value="Sesi Art"> Sesi Art</label>
+</div>
+</div>
+
+<div class="form-row">
+<div class="fg">
+<label>Tanggal Mulai Termin</label>
+<input type="date" class="form-control" id="pTerminMulai">
+</div>
+<div class="fg">
+<label>Tanggal Berakhir Termin</label>
+<input type="date" class="form-control" id="pTerminAkhir">
+</div>
+</div>
+
+    <div class="fg"><label>Catatan Khusus</label><input type="text" class="form-control" id="pCatatan" placeholder="Alergi, kondisi khusus, dll (opsional)"></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('mPasien')">Batal</button>
+      <button class="btn btn-primary" onclick="simpanPasien()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Terapis -->
+<div class="modal-overlay" id="mTerapis">
+  <div class="modal">
+    <div class="modal-title" id="mTerapisTitle">🩺 Tambah Data Terapis</div>
+    <input type="hidden" id="tEditId">
+    <div class="form-row">
+      <div class="fg"><label>Nama Lengkap *</label><input type="text" class="form-control" id="tNama" placeholder="Nama lengkap terapis"></div>
+      <div class="fg"><label>Spesialisasi *</label><select class="form-control" id="tSpesial"><option>Terapi Wicara</option><option>Terapi Sensori Integrasi</option><option>Terapi Okupasi</option><option>Fisioterapi</option><option>Terapi Perilaku</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>No. STR</label><input type="text" class="form-control" id="tStr" placeholder="Nomor Surat Tanda Registrasi"></div>
+      <div class="fg"><label>No. Telepon</label><input type="text" class="form-control" id="tTelp" placeholder="08xxxxxxxxxx"></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Hari Kerja</label><input type="text" class="form-control" id="tHari" placeholder="Contoh: Senin-Jumat"></div>
+      <div class="fg"><label>Jam Kerja</label><input type="text" class="form-control" id="tJam" placeholder="Contoh: 08:00-17:00"></div>
+    </div>
+    
+<div class="fg">
+<label>Lokasi Terapis</label>
+<input type="text" class="form-control" id="tLokasi" placeholder="Cabang / Home Visit / Klinik Utama">
+</div>
+
+<div class="divider"></div>
+    <div style="font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px">Akun Login Terapis</div>
+    <div class="form-row">
+      <div class="fg"><label>Username Login</label><input type="text" class="form-control" id="tUsername" placeholder="Untuk login terapis"></div>
+      <div class="fg"><label>Password Login</label><input type="text" class="form-control" id="tPassword" placeholder="Min 4 karakter"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('mTerapis')">Batal</button>
+      <button class="btn btn-primary" onclick="simpanTerapis()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Akun -->
+<div class="modal-overlay" id="mAkun">
+  <div class="modal">
+    <div class="modal-title">🔑 Tambah Akun Login</div>
+    <div class="form-row">
+      <div class="fg"><label>Nama</label><input type="text" class="form-control" id="aNama" placeholder="Nama pengguna"></div>
+      <div class="fg"><label>Role</label><select class="form-control" id="aRole"><option value="admin">Admin</option><option value="terapis">Terapis</option></select></div>
+    </div>
+    <div class="form-row">
+      <div class="fg"><label>Username *</label><input type="text" class="form-control" id="aUser" placeholder="Username login"></div>
+      <div class="fg"><label>Password *</label><input type="text" class="form-control" id="aPass" placeholder="Password"></div>
+    </div>
+    <div class="fg"><label>Hubungkan ke Terapis (jika role terapis)</label>
+      <select class="form-control" id="aTerapis"><option value="">— Tidak dihubungkan —</option></select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('mAkun')">Batal</button>
+      <button class="btn btn-primary" onclick="simpanAkun()">Simpan Akun</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Konfirmasi Hapus -->
+<div class="modal-overlay" id="mHapus">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-title" style="color:var(--red)">⚠️ Konfirmasi Hapus</div>
+    <p style="font-size:14px;color:var(--muted);line-height:1.7" id="mHapusPesan">Yakin ingin menghapus data ini?</p>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('mHapus')">Batal</button>
+      <button class="btn btn-danger" id="mHapusConfirm">Hapus</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// ========================================
+// DATA & STORAGE
+// ========================================
+const K = {p:'kl_pasien',t:'kl_terapis',j:'kl_jadwal',a:'kl_akun'};
+const load = k => { try{return JSON.parse(localStorage.getItem(k)||'[]')}catch{return[]} };
+const save = (k,v) => localStorage.setItem(k,JSON.stringify(v));
+
+let DB = { pasien:load(K.p), terapis:load(K.t), jadwal:load(K.j), akun:load(K.a) };
+let currentUser = null; // {id, nama, role, username, terapisId}
+let currentDate = new Date();
+
+// Seed default akun jika kosong
+function seedAkun() {
+  if (!DB.akun.length) {
+    DB.akun = [
+      {id:'A001',nama:'Administrator',username:'admin',password:'admin123',role:'admin',terapisId:null},
+      {id:'A002',nama:'Terapis Demo',username:'terapis',password:'1234',role:'terapis',terapisId:null},
+    ];
+    save(K.a, DB.akun);
+  }
+}
+seedAkun();
+
+// ========================================
+// HELPERS
+// ========================================
+const fmtDate = d => d.toISOString().split('T')[0];
+function fmtDateID(s) {
+  if(!s) return '—';
+  const d = new Date(s+'T00:00:00');
+  return d.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+}
+function fmtRp(n) { return 'Rp '+Number(n).toLocaleString('id-ID'); }
+function hitungUmur(tgl) {
+  if(!tgl) return '-';
+  const b=new Date(tgl),t=new Date();
+  let y=t.getFullYear()-b.getFullYear(),m=t.getMonth()-b.getMonth();
+  if(m<0||(m===0&&t.getDate()<b.getDate())){y--;m+=12;}
+  if(m<0)m+=12;
+  return y+'th '+m+'bl';
+}
+function getInit(s){ return (s||'?').split(' ').slice(0,2).map(x=>x[0]).join('').toUpperCase(); }
+function avColor(s){ const c=['av-teal','av-amber','av-green','av-red','av-blue'];let h=0;for(let i=0;i<(s||'').length;i++)h=s.charCodeAt(i)+((h<<5)-h);return c[Math.abs(h)%c.length]; }
+function jenisBadge(j){ const m={'Terapi Wicara':'b-amber','Terapi Sensori Integrasi':'b-teal','Terapi Okupasi':'b-green','Fisioterapi':'b-red','Terapi Perilaku':'b-gray','Multi-terapi':'b-blue'};return m[j]||'b-gray'; }
+function genId(prefix,arr){ const nums=arr.map(x=>parseInt(x.id.replace(prefix,''))||0);return prefix+String((nums.length?Math.max(...nums):0)+1).padStart(3,'0'); }
+const isAdmin = () => currentUser && currentUser.role === 'admin';
+function getJadwalForUser(allJadwal) {
+  if(isAdmin()) return allJadwal;
+  if(!currentUser || !currentUser.terapisId) return allJadwal; // terapis tanpa link lihat semua
+  return allJadwal.filter(j => j.terapisId === currentUser.terapisId);
+}
+
+// ========================================
+// LOGIN
+// ========================================
+let selectedRole = 'admin';
+function setRole(r) {
+  selectedRole = r;
+  document.getElementById('roleAdmin').classList.toggle('active', r==='admin');
+  document.getElementById('roleTerapis').classList.toggle('active', r==='terapis');
+  document.getElementById('loginUser').value='';
+  document.getElementById('loginPass').value='';
+  document.getElementById('loginError').style.display='none';
+}
+function doLogin() {
+  const user = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const akun = DB.akun.find(a => a.username===user && a.password===pass && a.role===selectedRole);
+  if(!akun) { document.getElementById('loginError').style.display='block'; return; }
+  currentUser = {...akun};
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').classList.add('show');
+  initUserUI();
+  goto('dashboard');
+  toast('Selamat datang, '+currentUser.nama+'!','info');
+}
+document.getElementById('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+function doLogout() {
+  currentUser = null;
+  document.getElementById('app').classList.remove('show');
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('loginUser').value='';
+  document.getElementById('loginPass').value='';
+}
+
+function initUserUI() {
+  // Sidebar user chip
+  document.getElementById('sbAvatar').textContent = getInit(currentUser.nama);
+  document.getElementById('sbAvatar').className = 'av '+avColor(currentUser.nama);
+  document.getElementById('sbName').textContent = currentUser.nama;
+  document.getElementById('sbRole').textContent = currentUser.role==='admin'?'Administrator':'Terapis';
+  document.getElementById('sbBadge').textContent = currentUser.role==='admin'?'Admin':'Terapis';
+  document.getElementById('sbBadge').className = 'role-badge '+(currentUser.role==='admin'?'rb-admin':'rb-terapis');
+
+  // Show/hide admin-only elements
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = isAdmin() ? '' : 'none';
+  });
+
+  // Terapis label badge near page
+  if(!isAdmin() && currentUser.terapisId) {
+    const t = DB.terapis.find(x=>x.id===currentUser.terapisId);
+    if(t) {
+      // Show info about filtered view
+      document.getElementById('pageSub').textContent = 'Menampilkan sesi untuk: '+t.nama;
+    }
+  }
+
+  populateAllSelects();
+}
+
+// ========================================
+// NAVIGATION
+// ========================================
+function goto(page) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(n=>n.classList.remove('active'));
+  const el = document.getElementById('page-'+page);
+  if(el) el.classList.add('active');
+  document.querySelectorAll('.sb-item').forEach(n=>{
+    if(n.getAttribute('onclick')&&n.getAttribute('onclick').includes("'"+page+"'")) n.classList.add('active');
+  });
+  const titles = {
+    dashboard:['Dashboard','Ringkasan aktivitas klinik'],
+    jadwal:['Jadwal Terapi','Kelola jadwal sesi terapi'],
+    kehadiran:['Absensi Real-time','Ceklis kehadiran pasien'],
+    pasien:['Data Pasien','Kelola data pasien klinik'],
+    terapis:['Data Terapis','Kelola data terapis klinik'],
+    pembayaran:['Pembayaran','Riwayat & status pembayaran'],
+    laporan:['Laporan & Export','Buat laporan & ekspor Excel'],
+    akun:['Kelola Akun','Manajemen akun login pengguna'],
+  };
+  if(titles[page]){
+    document.getElementById('pageTitle').textContent = titles[page][0];
+    document.getElementById('pageSub').textContent = titles[page][1];
+  }
+  const renders={dashboard:renderDashboard,jadwal:renderJadwal,kehadiran:renderKehadiran,pasien:renderPasien,terapis:renderTerapis,pembayaran:renderPembayaran,laporan:initLaporan,akun:renderAkun};
+  if(renders[page]) renders[page]();
+}
+
+// ========================================
+// DATE NAV
+// ========================================
+function prevDay(){ currentDate.setDate(currentDate.getDate()-1); syncDates(); }
+function nextDay(){ currentDate.setDate(currentDate.getDate()+1); syncDates(); }
+function syncDates(){
+  const s=fmtDateID(fmtDate(currentDate));
+  const jd=document.getElementById('jadwalDate'); if(jd)jd.textContent=s;
+  const kd=document.getElementById('kehadiranDate'); if(kd)kd.textContent=s;
+  renderJadwal(); renderKehadiran();
+}
+
+// ========================================
+// EMPTY STATE
+// ========================================
+function emptyTr(msg,sub,btnFn,btnLabel,cols=8){
+  return `<tr><td colspan="${cols}"><div class="empty"><div class="ei">📋</div><h3>${msg}</h3><p>${sub}</p>${btnFn?`<button class="btn btn-primary btn-sm" style="margin-top:14px" onclick="${btnFn}">${btnLabel}</button>`:''}</div></td></tr>`;
+}
+
+// ========================================
+// DASHBOARD
+// ========================================
+function renderDashboard() {
+  const today = fmtDate(new Date());
+  const allSesi = DB.jadwal.filter(j=>j.tanggal===today);
+  const sesi = getJadwalForUser(allSesi);
+  const hadir = sesi.filter(j=>j.hadir===true);
+  const pend = hadir.filter(j=>j.statusBayar==='Lunas').reduce((s,j)=>s+j.tarif,0);
+  document.getElementById('ds1').textContent = sesi.length;
+  document.getElementById('ds2').textContent = hadir.length;
+  document.getElementById('ds3').textContent = fmtRp(pend);
+  document.getElementById('ds4').textContent = DB.pasien.length;
+
+  const tb = document.getElementById('tbDash');
+  if(!sesi.length){tb.innerHTML=`<tr><td colspan="5"><div class="empty"><div class="ei">🗓️</div><h3>Belum ada sesi hari ini</h3><p>Tambah jadwal untuk memulai</p></div></td></tr>`;return;}
+  tb.innerHTML = [...sesi].sort((a,b)=>a.jam.localeCompare(b.jam)).map(j=>{
+    const st=j.hadir===true?'<span class="badge b-green">✓ Hadir</span>':j.hadir===false?'<span class="badge b-red">✗ Absen</span>':'<span class="badge b-gray">Terjadwal</span>';
+    return `<tr><td class="mono" style="font-size:12px">${j.jam}</td><td style="font-weight:600">${j.pasienNama}</td><td style="font-size:12px;color:var(--muted)">${(j.terapisNama||'').split(' ').pop()}</td><td><span class="badge ${jenisBadge(j.jenis)}" style="font-size:10px">${j.jenis.replace('Terapi ','')}</span></td><td>${st}</td></tr>`;
+  }).join('');
+
+  const rek={};
+  sesi.forEach(j=>{if(!rek[j.jenis])rek[j.jenis]=0;if(j.hadir&&j.statusBayar==='Lunas')rek[j.jenis]+=j.tarif;});
+  const rb = document.getElementById('rekapDash');
+  if(!sesi.length){rb.innerHTML='<div class="empty" style="padding:24px"><p>Belum ada data</p></div>';return;}
+  rb.innerHTML = Object.entries(rek).map(([k,v])=>`<div class="pay-row"><span class="pay-lbl">${k}</span><span class="mono">${fmtRp(v)}</span></div>`).join('')+`<div class="pay-row"><span class="pay-lbl">Total Pendapatan</span><span class="mono">${fmtRp(pend)}</span></div>`;
+}
+
+// ========================================
+// JADWAL
+// ========================================
+function renderJadwal() {
+  const dateStr=fmtDate(currentDate);
+  const jd=document.getElementById('jadwalDate');if(jd)jd.textContent=fmtDateID(dateStr);
+  const ft=document.getElementById('fJdTerapis').value;
+  const fj=document.getElementById('fJdJenis').value;
+  let rows = getJadwalForUser(DB.jadwal.filter(j=>j.tanggal===dateStr));
+  if(ft) rows=rows.filter(j=>j.terapisNama===ft);
+  if(fj) rows=rows.filter(j=>j.jenis===fj);
+  rows.sort((a,b)=>a.jam.localeCompare(b.jam));
+  const tb=document.getElementById('tbJadwal');
+  if(!rows.length){tb.innerHTML=emptyTr('Tidak ada jadwal','Belum ada sesi untuk tanggal ini',"openModal('mJadwal')",'+ Tambah Jadwal',8);return;}
+  tb.innerHTML=rows.map(j=>{
+    const p=DB.pasien.find(x=>x.id===j.pasienId);
+    const st=j.hadir===true?'<span class="badge b-green">✓ Hadir</span>':j.hadir===false?'<span class="badge b-red">✗ Absen</span>':'<span class="badge b-gray">Terjadwal</span>';
+    const canEdit = isAdmin() || (currentUser && currentUser.terapisId===j.terapisId);
+    const aksi = canEdit ? `<div style="display:flex;gap:5px"><button class="btn btn-secondary btn-xs" onclick="editJadwal('${j.id}')">Edit</button><button class="btn btn-danger btn-xs" onclick="konfirmasiHapus('Hapus jadwal ini?',()=>{hapusJadwal('${j.id}')})">Hapus</button></div>` : '<span style="font-size:11px;color:var(--dim)">—</span>';
+    return `<tr>
+      <td class="mono" style="font-size:12px">${j.jam}</td>
+      <td><div style="font-weight:600">${j.pasienNama}</div><div style="font-size:11px;color:var(--muted)">${p?hitungUmur(p.tgl):''}</div></td>
+      <td><div style="display:flex;align-items:center;gap:7px"><div class="av ${avColor(j.terapisNama)}" style="width:24px;height:24px;font-size:10px">${getInit(j.terapisNama)}</div><span style="font-size:12px">${j.terapisNama}</span></div></td>
+      <td><span class="badge ${jenisBadge(j.jenis)}" style="font-size:10px">${j.jenis}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${j.ruangan}</td>
+      <td class="mono" style="font-size:12px;color:var(--amber)">${fmtRp(j.tarif)}</td>
+      <td>${st}</td>
+      <td>${aksi}</td>
+    </tr>`;
+  }).join('');
+}
+
+function editJadwal(id){
+  const j=DB.jadwal.find(x=>x.id===id);if(!j)return;
+  document.getElementById('eJadwalId').value=id;
+  document.getElementById('ejTgl').value=j.tanggal;
+  document.getElementById('ejJam').value=j.jam;
+  document.getElementById('ejTarif').value=j.tarif;
+  document.getElementById('ejDurasi').value=j.durasi;
+  populateSel('ejPasien',DB.pasien.map(p=>({v:p.id,l:p.nama})),j.pasienId);
+  populateSel('ejTerapis',DB.terapis.map(t=>({v:t.id,l:t.nama})),j.terapisId);
+  setSel('ejJenis',j.jenis); setSel('ejRuangan',j.ruangan);
+  openModal('mEditJadwal');
+}
+function updateJadwal(){
+  const id=document.getElementById('eJadwalId').value;
+  const j=DB.jadwal.find(x=>x.id===id);if(!j)return;
+  const pId=document.getElementById('ejPasien').value;
+  const tId=document.getElementById('ejTerapis').value;
+  const p=DB.pasien.find(x=>x.id===pId),t=DB.terapis.find(x=>x.id===tId);
+  j.pasienId=pId;j.pasienNama=p?p.nama:j.pasienNama;
+  j.terapisId=tId;j.terapisNama=t?t.nama:j.terapisNama;
+  j.tanggal=document.getElementById('ejTgl').value;
+  j.jam=document.getElementById('ejJam').value;
+  j.jenis=document.getElementById('ejJenis').value;
+  j.ruangan=document.getElementById('ejRuangan').value;
+  j.tarif=parseInt(document.getElementById('ejTarif').value)||j.tarif;
+  j.durasi=parseInt(document.getElementById('ejDurasi').value)||j.durasi;
+  save(K.j,DB.jadwal);closeModal('mEditJadwal');renderJadwal();toast('✓ Jadwal diperbarui','info');
+}
+function hapusJadwal(id){DB.jadwal=DB.jadwal.filter(x=>x.id!==id);save(K.j,DB.jadwal);renderJadwal();renderDashboard();toast('Jadwal dihapus','info');}
+
+// ========================================
+// KEHADIRAN
+// ========================================
+function renderKehadiran(){
+  const dateStr=fmtDate(currentDate);
+  const kd=document.getElementById('kehadiranDate');if(kd)kd.textContent=fmtDateID(dateStr);
+  const sesi=[...getJadwalForUser(DB.jadwal.filter(j=>j.tanggal===dateStr))].sort((a,b)=>a.jam.localeCompare(b.jam));
+  const h=sesi.filter(j=>j.hadir===true).length,a=sesi.filter(j=>j.hadir===false).length,b=sesi.filter(j=>j.hadir===null).length;
+  const prog=document.getElementById('kProgress');
+  if(prog) prog.innerHTML=`
+    <div style="background:rgba(82,201,122,.07);border:1px solid rgba(82,201,122,.2);border-radius:10px;padding:14px;text-align:center"><div style="font-size:26px;font-weight:800;color:var(--green);font-family:'JetBrains Mono'">${h}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Hadir</div></div>
+    <div style="background:rgba(240,96,96,.07);border:1px solid rgba(240,96,96,.2);border-radius:10px;padding:14px;text-align:center"><div style="font-size:26px;font-weight:800;color:var(--red);font-family:'JetBrains Mono'">${a}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Tidak Hadir</div></div>
+    <div style="background:rgba(61,77,102,.2);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center"><div style="font-size:26px;font-weight:800;color:var(--muted);font-family:'JetBrains Mono'">${b}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Belum Dicek</div></div>`;
+
+  const tb=document.getElementById('tbKehadiran');
+  if(!sesi.length){tb.innerHTML=emptyTr('Tidak ada sesi','Belum ada jadwal untuk tanggal ini',"openModal('mJadwal')",'+ Tambah Jadwal',8);return;}
+  tb.innerHTML=sesi.map(j=>{
+    const canCheck = isAdmin() || !currentUser.terapisId || currentUser.terapisId===j.terapisId;
+    const h=j.hadir===true,a=j.hadir===false;
+    const hdBtn = canCheck ? `<div class="chk-wrap" onclick="toggleHadir('${j.id}',true)"><div class="chk-box ${h?'on':''}" id="ch-${j.id}"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M13.78 4.22a.75.75 0 010 1.06l-7.25 7.25a.75.75 0 01-1.06 0L2.22 9.28a.75.75 0 011.06-1.06L6 10.94l6.72-6.72a.75.75 0 011.06 0z"/></svg></div><span style="font-size:12px;color:var(--green)">Hadir</span></div>` : (h?'<span class="badge b-green">✓ Hadir</span>':'—');
+    const abBtn = canCheck ? `<div class="chk-wrap" onclick="toggleHadir('${j.id}',false)"><div class="chk-box ${a?'off-x':''}" id="ca-${j.id}"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 011.06 0L8 6.94l3.22-3.22a.75.75 0 111.06 1.06L9.06 8l3.22 3.22a.75.75 0 11-1.06 1.06L8 9.06l-3.22 3.22a.75.75 0 01-1.06-1.06L6.94 8 3.72 4.78a.75.75 0 010-1.06z"/></svg></div><span style="font-size:12px;color:var(--red)">Absen</span></div>` : (a?'<span class="badge b-red">✗ Absen</span>':'—');
+    const ketInput = canCheck ? `<input type="text" style="background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-size:11px;padding:4px 8px;width:120px;font-family:'Plus Jakarta Sans',sans-serif;" placeholder="Keterangan..." value="${j.catatan||''}" onchange="updateCatatan('${j.id}',this.value)">` : `<span style="font-size:11px;color:var(--muted)">${j.catatan||'—'}</span>`;
+    return `<tr>
+      <td class="mono" style="font-size:12px">${j.jam}</td>
+      <td style="font-weight:600">${j.pasienNama}</td>
+      <td><div style="display:flex;align-items:center;gap:7px"><div class="av ${avColor(j.terapisNama)}" style="width:24px;height:24px;font-size:10px">${getInit(j.terapisNama)}</div><span style="font-size:12px">${j.terapisNama}</span></div></td>
+      <td><span class="badge ${jenisBadge(j.jenis)}" style="font-size:10px">${j.jenis}</span></td>
+      <td class="mono" style="font-size:12px;color:var(--amber)">${fmtRp(j.tarif)}</td>
+      <td>${hdBtn}</td><td>${abBtn}</td><td>${ketInput}</td>
+    </tr>`;
+  }).join('');
+}
+
+function toggleHadir(id,isH){
+  const j=DB.jadwal.find(x=>x.id===id);if(!j)return;
+  j.hadir = j.hadir===isH ? null : isH;
+  save(K.j,DB.jadwal);
+  const ch=document.getElementById('ch-'+id),ca=document.getElementById('ca-'+id);
+  if(ch)ch.className='chk-box'+(j.hadir===true?' on':'');
+  if(ca)ca.className='chk-box'+(j.hadir===false?' off-x':'');
+  renderKehadiran();renderDashboard();
+  if(j.hadir!==null)toast((j.hadir?'✓ Hadir: ':'✗ Absen: ')+j.pasienNama,j.hadir?'ok':'info');
+}
+function updateCatatan(id,val){const j=DB.jadwal.find(x=>x.id===id);if(j){j.catatan=val;save(K.j,DB.jadwal);}}
+
+// ========================================
+// PASIEN
+// ========================================
+function renderPasien(){
+  const q=(document.getElementById('searchPasien').value||'').toLowerCase();
+  let rows=DB.pasien.filter(p=>!q||p.nama.toLowerCase().includes(q)||(p.diagnosa||'').toLowerCase().includes(q));
+  const tb=document.getElementById('tbPasien');
+  if(!rows.length){tb.innerHTML=emptyTr('Belum ada data pasien','Tambah pasien pertama Anda',"openModal('mPasien')",'+ Tambah Pasien',8);return;}
+  tb.innerHTML=rows.map(p=>{
+    const adminAksi=isAdmin()?`<div style="display:flex;gap:5px"><button class="btn btn-secondary btn-xs" onclick="editPasien('${p.id}')">Edit</button><button class="btn btn-danger btn-xs" onclick="konfirmasiHapus('Hapus data pasien ${p.nama}?',()=>{hapusPasien('${p.id}')})">Hapus</button></div>`:'<span style="font-size:11px;color:var(--dim)">View only</span>';
+    return `<tr>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${p.id}</td>
+      <td style="font-weight:600">${p.nama}</td>
+      <td style="font-size:12px;color:var(--muted)">${hitungUmur(p.tgl)}</td>
+      <td style="font-size:12px">${p.diagnosa||'—'}</td>
+      <td style="font-size:12px;color:var(--muted)">${p.wali||'—'}</td>
+      <td style="font-size:12px;color:var(--muted)">${p.telp||'—'}</td>
+      <td><span class="badge ${jenisBadge(p.terapi)}" style="font-size:10px">${p.terapi}</span></td>
+      <td>${adminAksi}</td>
+    </tr>`;
+  }).join('');
+}
+function editPasien(id){
+  const p=DB.pasien.find(x=>x.id===id);if(!p)return;
+  document.getElementById('mPasienTitle').textContent='✏️ Edit Data Pasien';
+  document.getElementById('pEditId').value=id;
+  document.getElementById('pNama').value=p.nama;
+  document.getElementById('pTgl').value=p.tgl;
+  document.getElementById('pWali').value=p.wali||'';
+  document.getElementById('pTelp').value=p.telp||'';
+  document.getElementById('pDiagnosa').value=p.diagnosa||'';
+  document.getElementById('pAlamat').value=p.alamat||'';
+  document.getElementById('pCatatan').value=p.catatan||'';
+  setSel('pTerapi',p.terapi);
+  openModal('mPasien');
+}
+function simpanPasien(){
+  const nama=document.getElementById('pNama').value.trim();
+  const tgl=document.getElementById('pTgl').value;
+  const wali=document.getElementById('pWali').value.trim();
+  if(!nama||!tgl||!wali){toast('⚠️ Nama, tanggal lahir, dan wali wajib diisi','warn');return;}
+  const editId=document.getElementById('pEditId').value;
+  const obj={nama,tgl,wali,telp:document.getElementById('pTelp').value,diagnosa:document.getElementById('pDiagnosa').value,alamat:document.getElementById('pAlamat').value,terapi:document.getElementById('pTerapi').value,catatan:document.getElementById('pCatatan').value};
+  if(editId){
+    const idx=DB.pasien.findIndex(x=>x.id===editId);
+    if(idx>=0) DB.pasien[idx]={...DB.pasien[idx],...obj};
+    toast('✓ Data pasien diperbarui','ok');
+  } else {
+    DB.pasien.push({id:genId('P',DB.pasien),...obj});
+    toast('✓ Pasien berhasil ditambahkan','ok');
+  }
+  save(K.p,DB.pasien);populateAllSelects();closeModal('mPasien');
+  document.getElementById('pEditId').value='';
+  document.getElementById('mPasienTitle').textContent='👤 Tambah Data Pasien';
+  renderPasien();renderDashboard();
+}
+function hapusPasien(id){DB.pasien=DB.pasien.filter(p=>p.id!==id);save(K.p,DB.pasien);populateAllSelects();renderPasien();renderDashboard();toast('Data pasien dihapus','info');}
+
+// ========================================
+// TERAPIS
+// ========================================
+function renderTerapis(){
+  const bulan=fmtDate(new Date()).substring(0,7);
+  const tb=document.getElementById('tbTerapis');
+  if(!DB.terapis.length){tb.innerHTML=emptyTr('Belum ada data terapis','Tambah terapis pertama Anda',"openModal('mTerapis')",'+ Tambah Terapis',8);return;}
+  tb.innerHTML=DB.terapis.map(t=>{
+    const sesiCount=DB.jadwal.filter(j=>j.terapisId===t.id&&j.tanggal.startsWith(bulan)).length;
+    const akun=DB.akun.find(a=>a.terapisId===t.id);
+    const adminAksi=isAdmin()?`<div style="display:flex;gap:5px"><button class="btn btn-secondary btn-xs" onclick="editTerapis('${t.id}')">Edit</button><button class="btn btn-danger btn-xs" onclick="konfirmasiHapus('Hapus data terapis ${t.nama}?',()=>{hapusTerapis('${t.id}')})">Hapus</button></div>`:'<span style="font-size:11px;color:var(--dim)">View only</span>';
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:10px"><div class="av ${avColor(t.nama)}">${getInit(t.nama)}</div><div><div style="font-weight:600;font-size:13px">${t.nama}</div><div style="font-size:11px;color:var(--muted)">${t.telp||'—'}</div></div></div></td>
+      <td><span class="badge ${jenisBadge(t.spesial)}">${t.spesial}</span></td>
+      <td class="mono" style="font-size:11px;color:var(--muted)">${t.str||'—'}</td>
+      <td style="font-size:12px;color:var(--muted)">${t.hari||'—'} ${t.jam?'('+t.jam+')':''}</td>
+      <td><span class="mono" style="font-size:11px;color:var(--teal)">${akun?akun.username:'—'}</span>${t.username?` <span class="mono" style="font-size:11px;color:var(--teal)">${t.username}</span>`:''}</td>
+      <td class="mono" style="color:var(--amber)">${sesiCount} sesi</td>
+      <td><span class="badge b-green">Aktif</span></td>
+      <td>${adminAksi}</td>
+    </tr>`;
+  }).join('');
+}
+function editTerapis(id){
+  const t=DB.terapis.find(x=>x.id===id);if(!t)return;
+  document.getElementById('mTerapisTitle').textContent='✏️ Edit Data Terapis';
+  document.getElementById('tEditId').value=id;
+  document.getElementById('tNama').value=t.nama;
+  document.getElementById('tStr').value=t.str||'';
+  document.getElementById('tTelp').value=t.telp||'';
+  document.getElementById('tHari').value=t.hari||'';
+  document.getElementById('tJam').value=t.jam||'';
+  document.getElementById('tUsername').value=t.username||'';
+  document.getElementById('tPassword').value=t.password||'';
+  setSel('tSpesial',t.spesial);
+  openModal('mTerapis');
+}
+function simpanTerapis(){
+  const nama=document.getElementById('tNama').value.trim();
+  if(!nama){toast('⚠️ Nama terapis wajib diisi','warn');return;}
+  const editId=document.getElementById('tEditId').value;
+  const username=document.getElementById('tUsername').value.trim();
+  const password=document.getElementById('tPassword').value.trim();
+  const obj={nama,spesial:document.getElementById('tSpesial').value,str:document.getElementById('tStr').value,telp:document.getElementById('tTelp').value,hari:document.getElementById('tHari').value,jam:document.getElementById('tJam').value,username,password,aktif:true};
+
+  let terapisId;
+  if(editId){
+    const idx=DB.terapis.findIndex(x=>x.id===editId);
+    if(idx>=0){DB.terapis[idx]={...DB.terapis[idx],...obj};terapisId=editId;}
+    toast('✓ Data terapis diperbarui','ok');
+  } else {
+    terapisId=genId('T',DB.terapis);
+    DB.terapis.push({id:terapisId,...obj});
+    toast('✓ Terapis berhasil ditambahkan','ok');
+  }
+
+  // Auto create/update akun jika username diisi
+  if(username && password){
+    const existAkun=DB.akun.find(a=>a.terapisId===terapisId);
+    if(existAkun){existAkun.username=username;existAkun.password=password;existAkun.nama=nama;}
+    else DB.akun.push({id:genId('A',DB.akun),nama,username,password,role:'terapis',terapisId});
+    save(K.a,DB.akun);
+  }
+
+  save(K.t,DB.terapis);populateAllSelects();closeModal('mTerapis');
+  document.getElementById('tEditId').value='';
+  document.getElementById('mTerapisTitle').textContent='🩺 Tambah Data Terapis';
+  renderTerapis();
+}
+function hapusTerapis(id){DB.terapis=DB.terapis.filter(t=>t.id!==id);DB.akun=DB.akun.filter(a=>a.terapisId!==id);save(K.t,DB.terapis);save(K.a,DB.akun);populateAllSelects();renderTerapis();toast('Data terapis dihapus','info');}
+
+// ========================================
+// PEMBAYARAN
+// ========================================
+function renderPembayaran(){
+  const bulan=fmtDate(new Date()).substring(0,7);
+  const lunas=DB.jadwal.filter(j=>j.tanggal.startsWith(bulan)&&j.hadir&&j.statusBayar==='Lunas');
+  const belum=DB.jadwal.filter(j=>j.hadir&&j.statusBayar==='Belum Lunas');
+  document.getElementById('pb1').textContent=fmtRp(lunas.reduce((s,j)=>s+j.tarif,0));
+  document.getElementById('pb2').textContent=lunas.length;
+  document.getElementById('pb3').textContent=belum.length;
+
+  const sel=document.getElementById('fBulan');
+  const bulanSet=[...new Set(DB.jadwal.map(j=>j.tanggal.substring(0,7)))].sort().reverse();
+  const existing=[...sel.options].map(o=>o.value);
+  bulanSet.forEach(b=>{if(!existing.includes(b))sel.add(new Option(b,b));});
+
+  const fb=sel.value,fs=document.getElementById('fStatusBayar').value;
+  let rows=getJadwalForUser(DB.jadwal.filter(j=>j.hadir!==null));
+  if(fb) rows=rows.filter(j=>j.tanggal.startsWith(fb));
+  if(fs) rows=rows.filter(j=>j.statusBayar===fs);
+  rows.sort((a,b)=>b.tanggal.localeCompare(a.tanggal)||a.jam.localeCompare(b.jam));
+
+  const tb=document.getElementById('tbPembayaran');
+  if(!rows.length){tb.innerHTML=emptyTr('Belum ada data pembayaran','Data muncul setelah absensi diisi','','',8);return;}
+  tb.innerHTML=rows.map(j=>{
+    const hb=j.hadir===true?'<span class="badge b-green">Hadir</span>':'<span class="badge b-red">Absen</span>';
+    const bb=j.statusBayar==='Lunas'?'<span class="badge b-teal">Lunas</span>':'<span class="badge b-amber">Belum</span>';
+    const btn=isAdmin()&&j.hadir&&j.statusBayar==='Belum Lunas'?`<button class="btn btn-success btn-xs" onclick="tandaiLunas('${j.id}')">Lunas</button>`:'';
+    return `<tr><td class="mono" style="font-size:11px">${j.tanggal}</td><td style="font-weight:600">${j.pasienNama}</td><td style="font-size:12px;color:var(--muted)">${j.terapisNama}</td><td><span class="badge ${jenisBadge(j.jenis)}" style="font-size:10px">${j.jenis}</span></td><td class="mono" style="font-size:12px;color:var(--amber)">${fmtRp(j.tarif)}</td><td>${hb}</td><td>${bb}</td><td>${btn}</td></tr>`;
+  }).join('');
+}
+function tandaiLunas(id){const j=DB.jadwal.find(x=>x.id===id);if(j){j.statusBayar='Lunas';save(K.j,DB.jadwal);renderPembayaran();renderDashboard();toast('💰 Pembayaran lunas: '+j.pasienNama,'ok');}}
+
+// ========================================
+// LAPORAN
+// ========================================
+function initLaporan(){
+  const today=fmtDate(new Date());
+  document.getElementById('rDari').value=today.substring(0,8)+'01';
+  document.getElementById('rSampai').value=today;
+  populateSel('rTerapis',[{v:'',l:'Semua Terapis'},...DB.terapis.map(t=>({v:t.nama,l:t.nama}))]);
+}
+function getFilteredRows(){
+  const dari=document.getElementById('rDari').value,sampai=document.getElementById('rSampai').value;
+  const ter=document.getElementById('rTerapis').value,jen=document.getElementById('rJenis').value;
+  let rows=getJadwalForUser(DB.jadwal).filter(j=>j.tanggal>=dari&&j.tanggal<=sampai&&(!ter||j.terapisNama===ter)&&(!jen||j.jenis===jen));
+  return rows.sort((a,b)=>a.tanggal.localeCompare(b.tanggal)||a.jam.localeCompare(b.jam));
+}
+function previewLaporan(){
+  const rows=getFilteredRows();
+  document.getElementById('laporanPreview').style.display='block';
+  const h=rows.filter(j=>j.hadir===true).length,a=rows.filter(j=>j.hadir===false).length;
+  const pend=rows.filter(j=>j.hadir&&j.statusBayar==='Lunas').reduce((s,j)=>s+j.tarif,0);
+  document.getElementById('laporanSum').innerHTML=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px">
+    <div style="text-align:center"><div style="font-size:22px;font-weight:800;color:var(--teal);font-family:'JetBrains Mono'">${rows.length}</div><div style="font-size:11px;color:var(--muted)">Total Sesi</div></div>
+    <div style="text-align:center"><div style="font-size:22px;font-weight:800;color:var(--green);font-family:'JetBrains Mono'">${h}</div><div style="font-size:11px;color:var(--muted)">Hadir</div></div>
+    <div style="text-align:center"><div style="font-size:22px;font-weight:800;color:var(--red);font-family:'JetBrains Mono'">${a}</div><div style="font-size:11px;color:var(--muted)">Absen</div></div>
+    <div style="text-align:center"><div style="font-size:22px;font-weight:800;color:var(--amber);font-family:'JetBrains Mono'">${fmtRp(pend)}</div><div style="font-size:11px;color:var(--muted)">Pendapatan Lunas</div></div>
+  </div>`;
+  const pm=Object.fromEntries(DB.pasien.map(p=>[p.id,p]));
+  const tb=document.getElementById('tbLaporan');
+  if(!rows.length){tb.innerHTML=emptyTr('Tidak ada data','Coba ubah filter','','',8);return;}
+  tb.innerHTML=rows.map(j=>{
+    const keh=j.hadir===true?'<span class="badge b-green">Hadir</span>':j.hadir===false?'<span class="badge b-red">Absen</span>':'<span class="badge b-gray">—</span>';
+    return `<tr><td class="mono" style="font-size:11px">${j.tanggal}</td><td style="font-weight:600">${j.pasienNama}</td><td style="font-size:12px;color:var(--muted)">${j.terapisNama}</td><td><span class="badge ${jenisBadge(j.jenis)}" style="font-size:10px">${j.jenis}</span></td><td class="mono" style="font-size:12px">${j.jam}</td><td>${keh}</td><td class="mono" style="font-size:12px;color:var(--amber)">${fmtRp(j.tarif)}</td><td>${j.statusBayar==='Lunas'?'<span class="badge b-teal">Lunas</span>':'<span class="badge b-amber">Belum</span>'}</td></tr>`;
+  }).join('');
+}
+function exportExcel(){
+  const rows=getFilteredRows();
+  const dari=document.getElementById('rDari').value,sampai=document.getElementById('rSampai').value;
+  const pm=Object.fromEntries(DB.pasien.map(p=>[p.id,p]));
+  // Sheet 1
+  const ws1=[['LAPORAN SESI TERAPI — KLINIK TUMBUH KEMBANG'],['Periode: '+dari+' s/d '+sampai],['Dibuat: '+new Date().toLocaleString('id-ID')],[],['No','Tanggal','Hari','Jam','ID Pasien','Nama Pasien','Usia','Nama Wali','Diagnosa','Nama Terapis','Jenis Terapi','Ruangan','Durasi(mnt)','Tarif(Rp)','Kehadiran','Catatan','Status Bayar','Pendapatan(Rp)']];
+  rows.forEach((j,i)=>{const p=pm[j.pasienId],hari=new Date(j.tanggal+'T00:00:00').toLocaleDateString('id-ID',{weekday:'long'}),keh=j.hadir===true?'Hadir':j.hadir===false?'Tidak Hadir':'Belum';ws1.push([i+1,j.tanggal,hari,j.jam,j.pasienId,j.pasienNama,p?hitungUmur(p.tgl):'-',p?p.wali:'-',p?p.diagnosa:'-',j.terapisNama,j.jenis,j.ruangan,j.durasi,j.tarif,keh,j.catatan||'',j.statusBayar,(j.hadir&&j.statusBayar==='Lunas')?j.tarif:0]);});
+  ws1.push([],[],['','','','','','','','','','','','','','TOTAL','Hadir:'+rows.filter(j=>j.hadir===true).length,'','Lunas:'+rows.filter(j=>j.statusBayar==='Lunas').length,rows.filter(j=>j.hadir&&j.statusBayar==='Lunas').reduce((s,j)=>s+j.tarif,0)]);
+  // Sheet 2
+  const rt={};rows.forEach(j=>{if(!rt[j.terapisNama])rt[j.terapisNama]={sesi:0,hadir:0,absen:0,pend:0};rt[j.terapisNama].sesi++;if(j.hadir===true)rt[j.terapisNama].hadir++;else if(j.hadir===false)rt[j.terapisNama].absen++;if(j.hadir&&j.statusBayar==='Lunas')rt[j.terapisNama].pend+=j.tarif;});
+  const ws2=[['REKAP PER TERAPIS'],['Periode: '+dari+' s/d '+sampai],[],['Nama Terapis','Spesialisasi','Total Sesi','Hadir','Absen','% Hadir','Pendapatan Lunas(Rp)']];
+  Object.entries(rt).forEach(([n,r])=>{const t=DB.terapis.find(x=>x.nama===n);ws2.push([n,t?t.spesial:'-',r.sesi,r.hadir,r.absen,r.sesi>0?((r.hadir/r.sesi)*100).toFixed(1)+'%':'0%',r.pend]);});
+  // Sheet 3
+  const rp={};rows.forEach(j=>{const p=pm[j.pasienId];if(!rp[j.pasienId])rp[j.pasienId]={nama:j.pasienNama,diagnosa:p?p.diagnosa:'',sesi:0,hadir:0,tag:0,lunas:0};rp[j.pasienId].sesi++;if(j.hadir===true)rp[j.pasienId].hadir++;rp[j.pasienId].tag+=j.tarif;if(j.hadir&&j.statusBayar==='Lunas')rp[j.pasienId].lunas+=j.tarif;});
+  const ws3=[['REKAP PER PASIEN'],['Periode: '+dari+' s/d '+sampai],[],['ID','Nama Pasien','Diagnosa','Total Sesi','Hadir','% Hadir','Total Tagihan(Rp)','Lunas(Rp)','Sisa(Rp)']];
+  Object.entries(rp).forEach(([id,r])=>{ws3.push([id,r.nama,r.diagnosa,r.sesi,r.hadir,r.sesi>0?((r.hadir/r.sesi)*100).toFixed(1)+'%':'0%',r.tag,r.lunas,r.tag-r.lunas]);});
+  const wb=XLSX.utils.book_new();
+  const w1=XLSX.utils.aoa_to_sheet(ws1);w1['!cols']=[5,12,10,6,10,22,8,18,22,22,26,14,10,14,12,20,12,14].map(w=>({wch:w}));
+  const w2=XLSX.utils.aoa_to_sheet(ws2);w2['!cols']=[24,26,10,8,8,12,20].map(w=>({wch:w}));
+  const w3=XLSX.utils.aoa_to_sheet(ws3);w3['!cols']=[10,22,24,10,8,10,18,18,18].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,w1,'Detail Sesi');XLSX.utils.book_append_sheet(wb,w2,'Rekap Terapis');XLSX.utils.book_append_sheet(wb,w3,'Rekap Pasien');
+  XLSX.writeFile(wb,`Laporan_Klinik_${dari}_${sampai}.xlsx`);
+  toast('📊 File Excel berhasil diunduh!','ok');
+}
+
+// ========================================
+// AKUN
+// ========================================
+function renderAkun(){
+  const tb=document.getElementById('tbAkun');
+  tb.innerHTML=DB.akun.map(a=>{
+    const t=a.terapisId?DB.terapis.find(x=>x.id===a.terapisId):null;
+    return `<tr>
+      <td style="font-weight:600">${a.nama}</td>
+      <td class="mono" style="font-size:12px">${a.username}</td>
+      <td><span class="badge ${a.role==='admin'?'b-blue':'b-teal'}">${a.role==='admin'?'Admin':'Terapis'}</span></td>
+      <td style="font-size:12px;color:var(--muted)">${t?t.nama:'—'}</td>
+      <td><button class="btn btn-danger btn-xs" onclick="konfirmasiHapus('Hapus akun ${a.username}?',()=>{hapusAkun('${a.id}')})">Hapus</button></td>
+    </tr>`;
+  }).join('');
+}
+function simpanAkun(){
+  const nama=document.getElementById('aNama').value.trim();
+  const uname=document.getElementById('aUser').value.trim();
+  const pass=document.getElementById('aPass').value.trim();
+  if(!uname||!pass){toast('⚠️ Username dan password wajib diisi','warn');return;}
+  if(DB.akun.find(a=>a.username===uname)){toast('⚠️ Username sudah dipakai','warn');return;}
+  DB.akun.push({id:genId('A',DB.akun),nama:nama||uname,username:uname,password:pass,role:document.getElementById('aRole').value,terapisId:document.getElementById('aTerapis').value||null});
+  save(K.a,DB.akun);closeModal('mAkun');renderAkun();toast('✓ Akun berhasil dibuat','ok');
+}
+function hapusAkun(id){DB.akun=DB.akun.filter(a=>a.id!==id);save(K.a,DB.akun);renderAkun();toast('Akun dihapus','info');}
+
+// ========================================
+// JADWAL SIMPAN
+// ========================================
+function simpanJadwal(){
+  const pId=document.getElementById('jPasien').value;
+  const tId=document.getElementById('jTerapis').value;
+  const tgl=document.getElementById('jTgl').value;
+  const jam=document.getElementById('jJam').value;
+  const tarif=parseInt(document.getElementById('jTarif').value);
+  if(!pId||!tId||!tgl||!jam||!tarif){toast('⚠️ Lengkapi semua field wajib','warn');return;}
+  const p=DB.pasien.find(x=>x.id===pId),t=DB.terapis.find(x=>x.id===tId);
+  DB.jadwal.push({id:'J'+Date.now(),pasienId:pId,pasienNama:p.nama,terapisId:tId,terapisNama:t.nama,tanggal:tgl,jam,jenis:document.getElementById('jJenis').value,ruangan:document.getElementById('jRuangan').value,tarif,durasi:parseInt(document.getElementById('jDurasi').value)||60,hadir:null,statusBayar:'Belum Lunas',catatan:document.getElementById('jCatatan').value});
+  save(K.j,DB.jadwal);closeModal('mJadwal');
+  ['jPasien','jTgl','jJam','jTarif','jCatatan'].forEach(id=>{const el=document.getElementById(id);if(el&&el.tagName!=='SELECT')el.value='';});
+  renderDashboard();toast('✓ Jadwal berhasil ditambahkan!','ok');
+}
+
+// ========================================
+// KONFIRMASI HAPUS
+// ========================================
+function konfirmasiHapus(pesan,fn){
+  document.getElementById('mHapusPesan').textContent=pesan;
+  document.getElementById('mHapusConfirm').onclick=()=>{fn();closeModal('mHapus');};
+  openModal('mHapus');
+}
+
+// ========================================
+// SELECTS & UTILS
+// ========================================
+function populateSel(id,opts,sel=''){
+  const el=document.getElementById(id);if(!el)return;
+  el.innerHTML=opts.map(o=>`<option value="${o.v??o}" ${(o.v??o)===sel?'selected':''}>${o.l??o}</option>`).join('');
+}
+function setSel(id,val){const el=document.getElementById(id);if(el)el.value=val;}
+function populateAllSelects(){
+  const pO=DB.pasien.map(p=>({v:p.id,l:p.nama}));
+  const tO=DB.terapis.map(t=>({v:t.id,l:t.nama}));
+  const tNO=[{v:'',l:'Semua Terapis'},...DB.terapis.map(t=>({v:t.nama,l:t.nama}))];
+  const tLO=[{v:'',l:'— Tidak dihubungkan —'},...DB.terapis.map(t=>({v:t.id,l:t.nama}))];
+  populateSel('jPasien',pO);populateSel('jTerapis',tO);
+  populateSel('ejPasien',pO);populateSel('ejTerapis',tO);
+  populateSel('fJdTerapis',tNO);populateSel('rTerapis',tNO);populateSel('aTerapis',tLO);
+}
+
+// ========================================
+// MODAL
+// ========================================
+function openModal(id){
+  document.getElementById(id).classList.add('open');
+  if(id==='mJadwal'){document.getElementById('jTgl').value=fmtDate(new Date());document.getElementById('jJam').value='09:00';}
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+
+// ========================================
+// TOAST
+// ========================================
+function toast(msg,type='info'){
+  const c=document.getElementById('toastWrap');
+  const t=document.createElement('div');
+  t.className=`toast ${type}`;
+  t.innerHTML=`<span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';t.style.transform='translateX(20px)';t.style.transition='.3s ease';setTimeout(()=>t.remove(),350);},3200);
+}
+
+// ========================================
+// INIT
+// ========================================
+populateAllSelects();
+syncDates();
+
+function updateTermin(id){
+  const pasien = DB.pasien.find(p=>p.id===id);
+  const terminBaru = prompt('Masukkan tanggal termin baru (YYYY-MM-DD)');
+  if(terminBaru){
+    pasien.terminAktif = terminBaru;
+    save(K.p, DB.pasien);
+    renderPasien();
+    toast('Termin berhasil diperbarui','ok');
+  }
+}
+
+
+function cekTerminReminder(){
+  const box = document.getElementById('terminReminder');
+  if(!box) return;
+
+  const today = new Date();
+  const warning = [];
+
+  DB.pasien.forEach(p=>{
+    if(p.terminAktif){
+      const end = new Date(p.terminAktif);
+      const diff = Math.ceil((end - today)/(1000*60*60*24));
+      if(diff <= 7 && diff >= 0){
+        warning.push(`<div style="margin-bottom:8px">⚠️ ${p.nama} - termin berakhir ${diff} hari lagi</div>`);
+      }
+    }
+  });
+
+  box.innerHTML = warning.length ? warning.join('') : 'Belum ada termin yang mendekati habis.';
+}
+
+document.addEventListener('DOMContentLoaded', cekTerminReminder);
+
+</script>
+</body>
+</html>
